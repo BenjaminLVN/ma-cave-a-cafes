@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#fde6ee">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="favicon.png">
 <style>[hidden]{display:none!important}html{-webkit-tap-highlight-color:transparent}</style>
-<script>window.CAVE_BUILD="20261124011658";window.DELICES_TESS="../tess/";</script><script src="config.js?v=20261124011658"></script>
+<script>window.CAVE_BUILD="20261205101244";window.DELICES_TESS="../tess/";</script><script src="config.js?v=20261205101244"></script>
 </head><body><title>Ma cave à Délices</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -983,8 +983,8 @@ const EMB = ["Embouteillage officiel","Embouteilleur indépendant","Single cask 
 const NIVEAUX = ["Pleine","Entamée","À moitié","Presque vide","Vide"];
 
 /* Champs de la fiche, dans l'ordre d'une étiquette, propres à chaque spiritueux */
-const fM = ph => ({k:"marque", l:"Marque / maison", ph});
-const fN = ph => ({k:"nom", l:"Nom / cuvée", ph});
+const fM = ph => ({k:"marque", l:"Producteur / maison", ph});
+const fN = ph => ({k:"nom", l:"Nom / cuvée", ph}); // libellé « Nom du rhum », « Nom du whisky »… à l'écran
 const fD = (l, ph) => ({k:"distillerie", l:l || "Distillerie (si autre que la marque)", ph:ph || "distillerie d'origine, embouteilleur indépendant…"});
 const fP = list => ({k:"pays", l:"Pays / île", list});
 const fR = list => ({k:"region", l:"Région", list, off:true}); // retirée de la fiche, les valeurs restent enregistrées
@@ -1006,9 +1006,9 @@ const F_CAT = {
     {k:"distillation", l:"Distillation", list:DISTIL_RHUM}, fAge(AGE_RHUM), fMil, fDeg, fCl, fFut(), fEmb],
   whisky: [fM("ex. Lagavulin, Nikka, Armorik"), fN("ex. 16 ans, From the Barrel"), fD(), {k:"type", l:"Type", list:TYPE_WHISKY}, fP(PAYS_WHISKY), fR(REG_WHISKY),
     {k:"tourbe", l:"Tourbe", list:TOURBE, ph:"non tourbé, tourbé… (ppm si indiqué)"}, fAge(AGE_WHISKY), fMil, fDeg, fCl, fFut(), {k:"distillation", l:"Distillation", list:DISTIL_WHISKY}, fEmb],
-  calvados: [fM("ex. Christian Drouin, Roger Groult"), fN("ex. Hors d'âge, Réserve"), fD("Producteur / domaine", "domaine, ferme, maison de négoce"), {k:"appellation", l:"Appellation", list:APPEL_CALVA}, fR(REG_CALVA),
+  calvados: [fM("ex. Christian Drouin, Roger Groult"), fN("ex. Hors d'âge, Réserve"), fD("Domaine / distillerie", "domaine, ferme, maison de négoce"), fP(["France"]), {k:"appellation", l:"Appellation", list:APPEL_CALVA}, fR(REG_CALVA),
     fAge(AGE_CALVA), fMil, {k:"fruits", l:"Fruits", list:FRUITS_CALVA}, {k:"distillation", l:"Distillation", list:DISTIL_CALVA}, fDeg, fCl, fFut(), fEmb],
-  gin: [fM("ex. Monkey 47, Citadelle, Audemus"), fN("ex. Dry Gin, Navy Strength"), fD(), {k:"style", l:"Style", list:STYLE_GIN}, fP(PAYS_GIN), Object.assign(fR([]), {legacy:true}),
+  gin: [fM("ex. Monkey 47, Citadelle, Audemus"), fN("ex. Dry Gin, Navy Strength"), fD(), {k:"style", l:"Style", list:STYLE_GIN}, fP(PAYS_GIN), fAge(["Non vieilli","Vieilli en fût"]), Object.assign(fR([]), {legacy:true}),
     {k:"botaniques", l:"Botaniques", full:true, ph:"genièvre, coriandre, angélique, agrumes…"}, {k:"base", l:"Alcool de base", list:BASE_GIN}, {k:"distillation", l:"Distillation", list:DISTIL_GIN}, fDeg, fCl, fFut("seulement s'il est vieilli en fût")],
   autres: [{k:"type", l:"Type de spiritueux", list:TYPES_AUTRES, ph:"choisissez ou écrivez : cognac, tequila…"}, fM("ex. Frapin, Fortaleza, Chartreuse"), fN("ex. VSOP, Reposado"), fD(), fP(PAYS_AUTRES), fR([]),
     fAge(AGE_AUTRES), fMil, {k:"matiere", l:"Matière première", ph:"raisin, agave, prune, plantes…"}, fDeg, fCl, fFut(), fEmb]
@@ -3461,7 +3461,8 @@ function renderProduit(){
     if (def.seg){ g.append(famSegEl(def)); return; }
     let d2 = def;
     if (def.k === "boutique" || def.k === "distillerie") d2 = Object.assign({}, def, {list: lieuNames()});
-    if (def.k === "distillerie") d2 = Object.assign({}, d2, {l: cat === "calvados" ? "Producteur" : "Distillerie"});
+    if (def.k === "distillerie") d2 = Object.assign({}, d2, {l: cat === "calvados" ? "Domaine / distillerie" : "Distillerie"});
+    if (def.k === "nom") d2 = Object.assign({}, def, {l: NOM_DE[cat] || "Nom / cuvée"});
     if (def.k === "marque") d2 = Object.assign({}, def, {list: brands()});
     const el = fieldEl(d2, cur.produit[def.k], v => { cur.produit[def.k] = v; delete cur.ai[def.k]; if (def.k === "marque" || def.k === "nom") $("f-title").textContent = ficheTitle(cur) === "Bouteille sans nom" ? "Nouvelle bouteille" : ficheTitle(cur); });
     if (cur.ai[def.k]) el.classList.add("ai");
@@ -3475,11 +3476,8 @@ function renderProduit(){
   $("g-produit").append(more);
 }
 /* Rubriques toujours visibles, par spiritueux ; tout le reste est dans « Plus de détails » */
-const ESSENTIELS = {
-  rhum:["famille","marque","nom","pays","degre","distillerie","age","millesime","dateAchat","boutique","prix"], whisky:["marque","nom","type","pays","degre","distillerie","age","millesime","dateAchat","boutique","prix"],
-  calvados:["marque","nom","appellation","degre","distillerie","age","millesime","dateAchat","boutique","prix"], gin:["marque","nom","style","pays","degre","distillerie","age","millesime","dateAchat","boutique","prix"],
-  autres:["type","marque","nom","pays","degre","distillerie","age","millesime","dateAchat","boutique","prix"]
-};
+const ESSENTIELS = {rhum:["marque","nom","pays","age"], whisky:["marque","nom","pays","age"], calvados:["marque","nom","pays","age"], gin:["marque","nom","pays","age"], autres:["marque","nom","pays","age"]};
+const NOM_DE = {rhum:"Nom du rhum", whisky:"Nom du whisky", calvados:"Nom du calvados", gin:"Nom du gin", autres:"Nom de la bouteille"};
 const moreOpen = {produit:false, degust:false};
 /* Mise en page compacte : les rubriques courtes vont par deux, dans un ordre logique */
 const G_ORD = ["categorie","famille","type","style","appellation","marque","nom","distillerie","pays","degre","age","millesime","prix","dateAchat","ante","boutique"];
@@ -3532,9 +3530,9 @@ function renderDegust(){
   const top = $("g-degust"); top.textContent = ""; const d = cur.degustation;
   const more = document.createElement("details"); more.className = "more"; more.open = moreOpen.degust;
   more.addEventListener("toggle", () => { moreOpen.degust = more.open; });
-  const ms = document.createElement("summary"); ms.textContent = "Dégustation détaillée (facultatif)"; const cnt = document.createElement("span"); cnt.className = "cnt"; ms.append(cnt);
+  const ms = document.createElement("summary"); ms.textContent = "Plus de détails (facultatif)"; const cnt = document.createElement("span"); cnt.className = "cnt"; ms.append(cnt);
   const g = document.createElement("div"); g.className = "grid"; more.append(ms, g);
-  const nD = [d.date, d.lieu, cur.produit.nez, cur.produit.bouche, cur.produit.finale, cur.produit.notesAromatiques, cur.produit.attaque, (cur.produit.caractere || []).length, Object.keys(cur.produit.structure || {}).length, Object.keys(cur.produit.profil || {}).length].filter(Boolean).length;
+  const nD = [d.avis, d.racheter, d.date, d.lieu, cur.produit.nez, cur.produit.bouche, cur.produit.finale, cur.produit.notesAromatiques, cur.produit.attaque, (cur.produit.caractere || []).length, Object.keys(cur.produit.structure || {}).length, Object.keys(cur.produit.profil || {}).length].filter(Boolean).length;
   cnt.textContent = nD ? nD + " remplie" + (nD > 1 ? "s" : "") : "";
   g.append(fieldEl({k:"date",l:"Date de dégustation",t:"date"}, d.date, v => d.date = v, {prefix:"dg_"}));
   g.append(anteControl(d, "anterieur", "annee", "f_dg_date", "date", "Dégustée avant novembre 2026 (date exacte inconnue)"));
@@ -3545,13 +3543,13 @@ function renderDegust(){
   g.append(structEl(cur.produit));
   g.append(profilEl(cur.produit));
   top.append(ratingEl("Note globale", "n_globale", cur.noteGlobale, v => cur.noteGlobale = v));
-  top.append(fieldEl({k:"avis",l:"Avis général",ta:true,ph:"en quelques mots"}, d.avis, v => d.avis = v, {prefix:"dg_"}));
+  g.prepend(fieldEl({k:"avis",l:"Avis général",ta:true,ph:"en quelques mots"}, d.avis, v => d.avis = v, {prefix:"dg_"}));
   const w = document.createElement("div"); w.className="field full";
   const lab = document.createElement("label"); lab.id="rach_l"; lab.textContent = "Envie de racheter";
   const seg = document.createElement("div"); seg.className="seg"; seg.setAttribute("role","group"); seg.setAttribute("aria-labelledby","rach_l");
   ["Oui","Peut-être","Non"].forEach(opt => { const b=document.createElement("button"); b.type="button"; b.textContent=opt; b.setAttribute("aria-pressed", d.racheter===opt?"true":"false");
     b.onclick = () => { d.racheter = d.racheter===opt ? "" : opt; [...seg.children].forEach(x => x.setAttribute("aria-pressed", x.textContent===d.racheter?"true":"false")); }; seg.append(b); });
-  w.append(lab, seg); top.append(w);
+  w.append(lab, seg); g.insertBefore(w, g.children[1]);
   top.append(more);
 }
 
