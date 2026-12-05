@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#d9d4e3">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="favicon.png">
 <style>[hidden]{display:none!important}html{-webkit-tap-highlight-color:transparent}</style>
-<script>window.CAVE_BUILD="20261124005525";</script><script src="config.js?v=20261124005525"></script>
+<script>window.CAVE_BUILD="20261205101247";</script><script src="config.js?v=20261205101247"></script>
 </head><body><title>Ma cave à cafés</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -491,9 +491,19 @@ input.search,select{border-radius:14px!important}
 
 /* Harmonisation avec Délices : boutons photos en grille, fiche sur deux colonnes */
 .photo-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.photo-actions .btn{width:100%;min-height:44px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.photo-actions [hidden]{display:none!important}
+#g-ess{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important}
+#g-ess>*{grid-column:1/-1}
+#g-ess>.field:is(:has(#f_dateTorrefaction),:has(#f_dateAchat)){grid-column:auto}
+.fmore{margin:0}
+.fmore>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:14px 16px;min-height:64px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px}
+.fmore>summary::-webkit-details-marker{display:none}
+.fmore>summary::after{content:"+";font-family:var(--f-display);font-size:1.4rem;color:var(--accent);line-height:1}
+.fmore[open]>summary::after{content:"–"}
+.fmore-t{display:grid;gap:2px;min-width:0}
+.fmore .g-tag{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #g-produit{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:10px!important}
 #g-produit>*{grid-column:1/-1}
-#g-produit>.field:is(:has(#f_pays),:has(#f_region),:has(#f_variete),:has(#f_procede),:has(#f_altitude),:has(#f_producteur),:has(#f_dateTorrefaction),:has(#f_dateAchat),:has(#f_prix),:has(#f_poids)){grid-column:auto}
+#g-produit>.field:is(:has(#f_variete),:has(#f_procede),:has(#f_altitude),:has(#f_producteur),:has(#f_prix),:has(#f_poids)){grid-column:auto}
 .field input:not([type=checkbox]):not([type=range]),.field select{min-height:42px!important;padding:8px 12px!important}
 
 #v-form input[type=checkbox]{min-height:0!important;padding:0!important;border:none!important}
@@ -800,6 +810,13 @@ input.search,select{border-radius:14px!important}
       <div class="reading" id="reading" hidden><span class="spin"></span><span id="reading-txt">Claude lit le sachet…</span><button class="btn small ghost" id="b-stop" type="button">Arrêter</button></div>
     </div>
 
+    <div class="block" id="f-ess-block">
+      <div class="block-head"><span class="block-num">✓</span><h2>L'essentiel</h2></div>
+      <div class="grid" id="g-ess"></div>
+    </div>
+
+    <details class="fmore" id="f-more">
+      <summary><span class="fmore-t"><span class="g-name">Plus de détails</span><span class="g-tag" id="f-more-tag">Région, variété, procédé, extraction, dégustation, avis…</span></span></summary>
     <div class="block">
       <div class="block-head"><span class="block-num">1</span><h2>Infos du produit</h2></div>
       <div class="grid" id="g-produit"></div>
@@ -821,6 +838,7 @@ input.search,select{border-radius:14px!important}
       <div class="block-head"><span class="block-num">3</span><h2>Infos dégustation</h2></div>
       <div class="grid" id="g-degust"></div>
     </div>
+    </details>
 
     <div class="danger-zone ed" id="danger" hidden>
       <button class="btn small danger" id="b-del" type="button">Supprimer cette fiche</button>
@@ -871,12 +889,16 @@ const PAYS = ["Éthiopie","Kenya","Colombie","Brésil","Guatemala","Costa Rica",
 const VARIETES = ["Bourbon","Red Bourbon","Yellow Bourbon","Pink Bourbon","Typica","Caturra","Catuai","Geisha","SL28","SL34","Pacamara","Heirloom","Java","Sidra","Castillo","Mundo Novo","Maragogype","Catimor","Ruiru 11","Batian","Wush Wush","Laurina","Villa Sarchi","Parainema","Marsellesa"];
 const PROCEDES = ["Lavé","Nature","Honey","White honey","Yellow honey","Red honey","Black honey","Anaérobie","Macération carbonique","Fermentation contrôlée","Co-fermentation","Semi-lavé"];
 const LONGUEURS = ["Courte","Moyenne","Longue","Très longue"];
+const MOUTURES = ["Grains","Moulu espresso","Moulu filtre","Moulu moka","Moulu piston","Moulu cold brew"];
 const TORREF = ["Très clair","Clair (filtre)","Moyen (omni)","Moyen-foncé","Foncé (espresso)"];
 
 const F_PRODUIT = [
-  {k:"torrefacteur",l:"Torréfacteur (marque)"},
-  {k:"nom",l:"Nom du café"},
-  {k:"pays",l:"Origine (pays)",list:PAYS},
+  {k:"torrefacteur",l:"Torréfacteur (marque)",ess:1},
+  {k:"nom",l:"Nom du café",ess:1},
+  {k:"pays",l:"Origine (pays)",list:PAYS,ess:1},
+  {k:"dateTorrefaction",l:"Date de torréfaction",t:"date",ess:1},
+  {k:"dateAchat",l:"Date d'achat",t:"date",ess:1},
+  {k:"mouture",l:"Mouture",list:MOUTURES,ph:"grains, moulu filtre, réglage du moulin…",ess:1},
   {k:"region",l:"Région"},
   {k:"caracteristiques",l:"Caractéristiques",ph:"ex. doux et onctueux",full:true},
   {k:"variete",l:"Variété",list:VARIETES},
@@ -884,8 +906,6 @@ const F_PRODUIT = [
   {k:"altitude",l:"Altitude (m)",ph:"ex. 2100 ou 1800-2100"},
   {k:"producteur",l:"Producteur",ph:"ferme, coopérative"},
   {k:"torrefaction",l:"Torréfaction",list:TORREF,ph:"type de machine, infos torréfaction"},
-  {k:"dateTorrefaction",l:"Date de torréfaction",t:"date"},
-  {k:"dateAchat",l:"Date d'achat",t:"date"},
   {k:"boutique",l:"Boutique / lieu d'achat"},
   {k:"prix",l:"Prix (€)",ph:"ex. 14,50",mode:"decimal"},
   {k:"poids",l:"Poids (g)",ph:"ex. 250",mode:"numeric"},
@@ -3264,7 +3284,7 @@ function openFiche(f){
   const note = ratingOf(f), ph = (f.photos || [])[0];
   const title = p.nom || p.torrefacteur || "Café sans nom", sub = p.nom ? p.torrefacteur : "";
   const kind = [p.pays, p.region].filter(Boolean).join(" · ") || "Café";
-  const facts = [["Procédé", p.procede], ["Variété", p.variete], ["Altitude", p.altitude ? String(p.altitude).replace(/\s*m$/i, "") + " m" : ""], ["Producteur", p.producteur], ["Torréfaction", p.torrefaction], ["Torréfié le", p.dateTorrefaction ? fmtDate(p.dateTorrefaction) : ""], ["Poids", p.poids ? p.poids + " g" : ""]].filter(x => x[1]);
+  const facts = [["Procédé", p.procede], ["Variété", p.variete], ["Altitude", p.altitude ? String(p.altitude).replace(/\s*m$/i, "") + " m" : ""], ["Producteur", p.producteur], ["Torréfaction", p.torrefaction], ["Torréfié le", p.dateTorrefaction ? fmtDate(p.dateTorrefaction) : ""], ["Mouture", p.mouture], ["Poids", p.poids ? p.poids + " g" : ""]].filter(x => x[1]);
   const achat = [achatLabel(f), p.boutique ? "chez " + p.boutique : "", p.prix ? String(p.prix).replace(".", ",") + " €" : ""].filter(Boolean);
   const rach = d.racheter ? ({oui:"Je le rachèterais", "peut-etre":"Peut-être à racheter", non:"Pas à racheter"}[fold(d.racheter).replace(/[\s-]+/g, "-")] || "Racheter : " + d.racheter) : "";
   const pv = p.profil || {}, hasProf = PROFIL.some(([k]) => pv[k]);
@@ -3377,6 +3397,7 @@ function openForm(f, seed){
   pending.forEach(p => URL.revokeObjectURL(p.url)); pending = []; removed = [];
   $("f-title").textContent = f ? (cur.produit.nom || "Café sans nom") : "Nouveau café";
   $("danger").hidden = !f; $("b-del").textContent = "Supprimer cette fiche"; $("del-hint").textContent = ""; delArmed = false;
+  $("f-more").open = false;
   renderProduit(); renderMethods(); renderDegust(); renderPhotos(); renderHist(); lockView("v-form");
   $("paste-box").hidden = true; $("paste-txt").value = ""; $("reading").hidden = true;
   if (ro) $("f-title").textContent = cur.produit.nom || "Café sans nom";
@@ -3417,8 +3438,9 @@ function anteControl(obj, flagK, yearK, dateId, dateK, label){
   return w;
 }
 function renderProduit(){
-  const g = $("g-produit"); g.textContent = "";
+  const g0 = $("g-produit"), ge = $("g-ess"); g0.textContent = ""; ge.textContent = "";
   F_PRODUIT.forEach(def => {
+    const g = def.ess ? ge : g0;
     const d2 = (def.k === "torrefacteur" || def.k === "boutique") ? Object.assign({}, def, {list: lieuNames()}) : def;
     const el = fieldEl(d2, cur.produit[def.k], v => { cur.produit[def.k] = v; delete cur.ai[def.k]; if (def.k==="nom") $("f-title").textContent = v || "Nouveau café"; });
     if (cur.ai[def.k]) el.classList.add("ai");
@@ -3427,6 +3449,17 @@ function renderProduit(){
     if (def.k === "torrefacteur") el.append(placeBtn("torrefaction", el.querySelector("input"), v => { cur.produit.torrefacteur = v; }));
     if (def.k === "dateAchat") g.append(anteControl(cur.produit, "anterieur", "anneeAchat", "f_dateAchat", "dateAchat", "Acheté avant novembre 2026 (date exacte inconnue)"));
   });
+  ge.append(ratingEl("Note finale", "n_globale", cur.noteGlobale, v => cur.noteGlobale = v));
+  moreTag();
+}
+// Résumé du volet « Plus de détails » : signale ce qui est déjà rempli à l'intérieur
+function moreTag(){
+  const t = $("f-more-tag"); if (!t || !cur) return;
+  const p = cur.produit, d = cur.degustation;
+  const det = F_PRODUIT.filter(x => !x.ess && p[x.k]).length + F_DEGUST_PROD.filter(x => p[x.k]).length + (Object.keys(p.profil || {}).length ? 1 : 0)
+    + ["date","lieu","avis","racheter"].filter(k => d[k]).length + METHODS.filter(m => cur.extractions[m.k] && cur.extractions[m.k].active).length;
+  const ai = Object.keys(cur.ai || {}).filter(k => !(F_PRODUIT.find(x => x.k === k) || {}).ess).length;
+  t.textContent = det ? det + (det > 1 ? " informations déjà remplies" : " information déjà remplie") + (ai ? " (dont " + ai + " lue" + (ai > 1 ? "s" : "") + " sur le sachet)" : "") : "Région, variété, procédé, extraction, dégustation, avis…";
 }
 
 function renderMethods(){
@@ -3440,7 +3473,7 @@ function renderMethods(){
     c.onclick = () => {
       e.active = !e.active;
       if (e.active && m.def && !Object.values(e.reglages).some(Boolean)) e.reglages = Object.assign({}, m.def);
-      renderMethods();
+      renderMethods(); moreTag();
     };
     chips.append(c);
     if (!e.active) return;
@@ -3470,7 +3503,7 @@ function renderDegust(){
   ["Oui","Peut-être","Non"].forEach(opt => { const b=document.createElement("button"); b.type="button"; b.textContent=opt; b.setAttribute("aria-pressed", d.racheter===opt?"true":"false");
     b.onclick = () => { d.racheter = d.racheter===opt ? "" : opt; [...seg.children].forEach(x => x.setAttribute("aria-pressed", x.textContent===d.racheter?"true":"false")); }; seg.append(b); });
   w.append(lab, seg); g.append(w);
-  g.append(ratingEl("Note globale", "n_globale", cur.noteGlobale, v => cur.noteGlobale = v));
+  moreTag();
 }
 
 function achatLine(v){ return [achatLabel(v), v.produit.boutique ? "chez " + placeLabel(v.produit.boutique) : "", degustLabel(v)].filter(Boolean).join(" · ") || "Date inconnue"; }
@@ -3491,7 +3524,7 @@ function renderHist(){
     const body = document.createElement("div"); body.className = "tl-body";
     const ex = METHODS.filter(m => v.extractions[m.k] && v.extractions[m.k].active).map(m => { const e = v.extractions[m.k]; return m.l + (e.note !== null ? " " + fmtNote(e.note) : "") + (e.remarques ? " : " + e.remarques : ""); });
     [["Avis", v.degustation.avis], ["Arômes", v.produit.notesAromatiques], ["Goût", v.produit.gout], ["Extractions", ex.join(" · ")], ["Racheter", v.degustation.racheter], ["Lieu", v.degustation.lieu]].forEach(([k, x]) => { if (!x) return; const p = document.createElement("p"); const b = document.createElement("b"); b.textContent = k + " : "; p.append(b, document.createTextNode(x)); body.append(p); });
-    if (j === 0) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "C'est l'achat affiché dans les blocs 1 à 3."; body.append(p); }
+    if (j === 0) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "C'est l'achat affiché dans la fiche."; body.append(p); }
     else if (!ro){ const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small ghost"; rm.textContent = "Retirer cet achat";
       rm.onclick = () => { if (!confirm("Retirer cet achat de l'historique ? (pensez à enregistrer la fiche)")) return; cur.achats.splice(v.achatIdx, 1); renderHist(); }; body.append(rm); }
     if (!body.childElementCount){ const p = document.createElement("p"); p.className = "hint"; p.textContent = "Pas de note ni d'avis pour cet achat."; body.append(p); }
@@ -3509,6 +3542,7 @@ function startRebuy(){
   Object.values(cur.extractions).forEach(e => { if (e){ e.note = null; e.remarques = ""; } });
   renderProduit(); renderMethods(); renderDegust(); renderHist();
   toast(`Achat n° ${nbAchats(cur)} ajouté. L'achat précédent et sa note sont gardés dans l'historique. Enregistrez quand vous avez noté.`);
+  $("f-more").open = true;
   setTimeout(() => $("f-degust-block").scrollIntoView({behavior:"smooth", block:"start"}), 100);
 }
 function renderPhotos(){
