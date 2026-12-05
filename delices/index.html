@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#fde6ee">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="favicon.png">
 <style>[hidden]{display:none!important}html{-webkit-tap-highlight-color:transparent}</style>
-<script>window.CAVE_BUILD="20261205101244";window.DELICES_TESS="../tess/";</script><script src="config.js?v=20261205101244"></script>
+<script>window.CAVE_BUILD="20261205101940";window.DELICES_TESS="../tess/";</script><script src="config.js?v=20261205101940"></script>
 </head><body><title>Ma cave à Délices</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1478,7 +1478,7 @@ function cloudSample(cfg){
   const fail = code => { const e = new Error(code); e.code = code; return e; };
   return {
     cloud: true,
-    async limits(){ const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    async limits(ms){ const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), ms || 8000);
       try { const r = await fetch(base, {headers:H, signal:ctl.signal}); if (!r.ok) return null; return await r.json(); } finally { clearTimeout(tm); } },
     async json(prompt, opt){ opt = opt || {};
       const images = []; for (const b of (opt.images || [])){ const sm = b.size > 1500000 ? await downscale(new File([b], "e.jpg", {type:b.type || "image/jpeg"})) : b; images.push({type: sm.type || "image/jpeg", data: await b64(sm)}); }
@@ -1492,6 +1492,18 @@ function cloudSample(cfg){
     }
   };
 }
+/* Le serveur de lecture peut être en veille ou injoignable au démarrage : on le recontacte au moment de lire, au lieu de basculer pour toute la session sur la lecture approximative du téléphone */
+async function ensureCloud(){
+  if (sample && sampleCaps && sampleCaps.images) return true;
+  if (!remote || !window.CAVE_CFG || !window.CAVE_CFG.url) return false;
+  const cs = (sample && sample.cloud) ? sample : cloudSample(window.CAVE_CFG);
+  for (const ms of [15000, 20000]){
+    const caps = await cs.limits(ms).catch(() => null);
+    if (caps && caps.ok && caps.images){ sample = cs; sampleCaps = caps; $("b-read").hidden = false; $("b-ocr").hidden = true; return true; }
+  }
+  return false;
+}
+const CLOUD_DOWN = "Lecture automatique en ligne injoignable pour l'instant : lecture approximative sur le téléphone. Touchez « Relire les photos » plus tard pour une lecture fiable.";
 async function boot(){
   setEnv(env); renderList();
   const c = window.claude;
@@ -1541,7 +1553,7 @@ async function boot(){
   document.body.classList.toggle("ro", ro); $("ro-band").hidden = !ro;
   $("b-cancel").textContent = ro ? "Fermer" : "Annuler"; $("l-cancel").textContent = ro ? "Fermer" : "Annuler";
   if (sample) sampleCaps = await sample.limits().catch(() => null);
-  $("b-read").hidden = !(sampleCaps && sampleCaps.images);
+  $("b-read").hidden = !(sampleCaps && sampleCaps.images) && !remote;
   $("b-ocr").hidden = !$("b-read").hidden;
   if (!db){ showStoreNote("<strong>Sauvegarde indisponible dans ce navigateur.</strong> Connectez-vous à claude.ai pour enregistrer vos fiches."); return; }
   if (!assets && !ro) showStoreNote("Les photos ne peuvent pas être enregistrées ici. Les fiches, elles, sont sauvegardées.");
@@ -3664,7 +3676,7 @@ async function onFiles(input){
     catch { toast("Cette photo n'a pas pu être lue. Essayez en JPEG ou en reprenant la photo."); }
   }
   renderPhotos();
-  if (startNew && pending.length){ if (sampleCaps && sampleCaps.images) readPhotos(); else ocrPhotos(); }
+  if (startNew && pending.length){ if (await ensureCloud()) readPhotos(); else { toast(CLOUD_DOWN); ocrPhotos(); } }
 }
 $("in-cam").addEventListener("change", e => onFiles(e.target));
 $("in-gal").addEventListener("change", e => onFiles(e.target));
@@ -4269,17 +4281,21 @@ $("b-paste-go").onclick = async () => { const t = $("paste-txt").value; if (!t.t
     catch (e) { /* lecture sur le téléphone ci-dessous */ } finally { $("reading").hidden = true; }
   } const firsts = t.split(/\n/).map(x => x.trim()).filter(x => x.length >= 3).slice(0, 3); applyFields(SP.parse(t, {bigLines: firsts, known: knownBrands(), cat: cur.categorie}), "depuis le texte collé", "texte"); $("paste-box").hidden = true; };
 async function readPhotos(){
-  if (!sample || !sampleCaps || !sampleCaps.images){ toast("La lecture par Claude n'est pas disponible ici. Remplissez la fiche à la main."); return; }
+  if (!(await ensureCloud())){ if (remote){ toast(CLOUD_DOWN); ocrPhotos(); } else toast("La lecture automatique n'est pas disponible ici. Remplissez la fiche à la main."); return; }
   const f = cur; const imgs = await blobsForReading();
   if (!imgs.length){ toast("Ajoutez d'abord une photo de l'étiquette."); return; }
   readCtl = new AbortController();
   $("reading").hidden = false; $("reading-txt").textContent = (sample.cloud ? "Lecture de l'étiquette" : "Claude lit l'étiquette") + "… (10 à 60 secondes)"; $("b-read").disabled = true;
   try {
-    const data = await sample.json(readPrompt(imgs.length), {images: imgs, signal: readCtl.signal});
+    let data = null;
+    for (let i = 0; ; i++){ // un 2e essai si le réseau ou le serveur a eu un raté
+      try { data = await sample.json(readPrompt(imgs.length), {images: imgs, signal: readCtl.signal}); break; }
+      catch (e) { if (i || !sample.cloud || readCtl.signal.aborted || !/^(network|failed|invalid_json|http_5\d\d)$/.test(e && e.code || "")) throw e; $("reading-txt").textContent = "Nouvel essai de lecture…"; }
+    }
     if (cur !== f) return;
     applyFields(data, sample.cloud ? "automatiquement" : "par Claude", "photo");
   } catch (e) {
-    const msg = {cancelled:"Lecture arrêtée.", not_granted:"Lecture refusée : autorisez l'application à utiliser Claude pour lire les étiquettes.", rate_limited:"Quota gratuit de lecture atteint pour l'instant. Lecture sur le téléphone à la place ; réessayez plus tard.", image_rejected:"Une photo a été refusée (format ou taille). Reprenez-la.", invalid_json:"La réponse de Claude était incomplète. Touchez « Relire les photos » pour réessayer."}[e && e.code] || "La lecture a échoué. Vous pouvez remplir la fiche à la main ou réessayer.";
+    const msg = {cancelled:"Lecture arrêtée.", not_granted:"Lecture refusée : autorisez l'application à utiliser la lecture automatique pour lire les étiquettes.", rate_limited:"Quota gratuit de lecture atteint pour l'instant. Lecture sur le téléphone à la place ; réessayez plus tard.", image_rejected:"Une photo a été refusée (format ou taille). Reprenez-la.", invalid_json:"La réponse de la lecture automatique était incomplète. Touchez « Relire les photos » pour réessayer."}[e && e.code] || "La lecture a échoué. Vous pouvez remplir la fiche à la main ou réessayer.";
     toast(msg);
     if (sample && sample.cloud && !(e && e.code === "cancelled") && cur === f) setTimeout(() => ocrPhotos(), 600);
   } finally {
